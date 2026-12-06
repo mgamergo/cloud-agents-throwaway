@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculator</title>
+<style>
+  :root {
+    --bg: #1e1e2e;
+    --display: #181825;
+    --btn: #313244;
+    --btn-hover: #45475a;
+    --accent: #f38ba8;
+    --accent-hover: #f5a3b5;
+    --op: #fab387;
+    --op-hover: #fbc79f;
+    --text: #cdd6f4;
+    --subtext: #a6adc8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  .calculator {
+    width: 320px;
+    background: var(--display);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+  .display {
+    background: var(--bg);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+    text-align: right;
+    overflow: hidden;
+  }
+  .display .previous {
+    color: var(--subtext);
+    font-size: 1rem;
+    min-height: 1.3em;
+    word-wrap: break-word;
+  }
+  .display .current {
+    color: var(--text);
+    font-size: 2.2rem;
+    font-weight: 600;
+    word-wrap: break-word;
+  }
+  .keys {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+  button {
+    border: none;
+    border-radius: 10px;
+    padding: 16px 0;
+    font-size: 1.25rem;
+    color: var(--text);
+    background: var(--btn);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  button:hover { background: var(--btn-hover); }
+  button.op { background: var(--op); color: #11111b; }
+  button.op:hover { background: var(--op-hover); }
+  button.equals { background: var(--accent); color: #11111b; }
+  button.equals:hover { background: var(--accent-hover); }
+  button.span-2 { grid-column: span 2; }
+</style>
+</head>
+<body>
+  <main class="calculator" aria-label="Calculator">
+    <div class="display">
+      <div class="previous" id="previous"></div>
+      <div class="current" id="current">0</div>
+    </div>
+    <div class="keys">
+      <button class="op" data-action="clear">AC</button>
+      <button class="op" data-action="delete">DEL</button>
+      <button class="op" data-action="percent">%</button>
+      <button class="op" data-operator="/">&divide;</button>
+
+      <button data-digit="7">7</button>
+      <button data-digit="8">8</button>
+      <button data-digit="9">9</button>
+      <button class="op" data-operator="*">&times;</button>
+
+      <button data-digit="4">4</button>
+      <button data-digit="5">5</button>
+      <button data-digit="6">6</button>
+      <button class="op" data-operator="-">&minus;</button>
+
+      <button data-digit="1">1</button>
+      <button data-digit="2">2</button>
+      <button data-digit="3">3</button>
+      <button class="op" data-operator="+">+</button>
+
+      <button class="span-2" data-digit="0">0</button>
+      <button data-action="decimal">.</button>
+      <button class="equals" data-action="equals">=</button>
+    </div>
+  </main>
+
+<script>
+(() => {
+  "use strict";
+
+  const previousEl = document.getElementById("previous");
+  const currentEl = document.getElementById("current");
+
+  let current = "0";        // value being typed, as string
+  let previous = null;      // stored operand
+  let operator = null;      // pending operator
+  let justEvaluated = false;
+
+  const OPS = {
+    "+": (a, b) => a + b,
+    "-": (a, b) => a - b,
+    "*": (a, b) => a * b,
+    "/": (a, b) => a / b,
+  };
+  const SYMBOL = { "+": "+", "-": "\u2212", "*": "\u00D7", "/": "\u00F7" };
+
+  function update() {
+    currentEl.textContent = current;
+    previousEl.textContent =
+      previous !== null && operator
+        ? `${previous} ${SYMBOL[operator]}`
+        : "";
+  }
+
+  function inputDigit(d) {
+    if (justEvaluated) {
+      current = d;
+      previous = null;
+      operator = null;
+      justEvaluated = false;
+    } else if (current === "0") {
+      current = d;
+    } else if (current.length < 15) {
+      current += d;
+    }
+    update();
+  }
+
+  function inputDecimal() {
+    if (justEvaluated) {
+      current = "0.";
+      previous = null;
+      operator = null;
+      justEvaluated = false;
+    } else if (!current.includes(".")) {
+      current += ".";
+    }
+    update();
+  }
+
+  function setOperator(op) {
+    if (operator !== null && previous !== null && !justEvaluated) {
+      const result = compute();
+      if (result === null) return;
+      current = format(result);
+    }
+    previous = current;
+    operator = op;
+    current = "0";
+    justEvaluated = false;
+    update();
+    currentEl.textContent = "0"; // show fresh entry while operator pending
+  }
+
+  function compute() {
+    const a = parseFloat(previous);
+    const b = parseFloat(current);
+    if (operator === "/" && b === 0) {
+      showError("Cannot divide by 0");
+      return null;
+    }
+    const result = OPS[operator](a, b);
+    if (!isFinite(result)) {
+      showError("Error");
+      return null;
+    }
+    return result;
+  }
+
+  function equals() {
+    if (operator === null || previous === null) return;
+    const result = compute();
+    if (result === null) return;
+    previousEl.textContent = `${previous} ${SYMBOL[operator]} ${current} =`;
+    current = format(result);
+    previous = null;
+    operator = null;
+    justEvaluated = true;
+    update();
+  }
+
+  function format(n) {
+    // Avoid ugly floating point tails like 0.1 + 0.2
+    const rounded = Math.round(n * 1e10) / 1e10;
+    return String(rounded);
+  }
+
+  function showError(msg) {
+    current = msg;
+    previous = null;
+    operator = null;
+    justEvaluated = true;
+    currentEl.textContent = msg;
+    previousEl.textContent = "";
+  }
+
+  function clearAll() {
+    current = "0";
+    previous = null;
+    operator = null;
+    justEvaluated = false;
+    update();
+  }
+
+  function backspace() {
+    if (justEvaluated || operator !== null) return;
+    current = current.length > 1 ? current.slice(0, -1) : "0";
+    if (current === "-") current = "0";
+    update();
+  }
+
+  function percent() {
+    if (justEvaluated) return;
+    current = format(parseFloat(current) / 100);
+    update();
+  }
+
+  document.querySelector(".keys").addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    if (btn.dataset.digit !== undefined) inputDigit(btn.dataset.digit);
+    else if (btn.dataset.operator !== undefined) setOperator(btn.dataset.operator);
+    else if (btn.dataset.action === "decimal") inputDecimal();
+    else if (btn.dataset.action === "equals") equals();
+    else if (btn.dataset.action === "clear") clearAll();
+    else if (btn.dataset.action === "delete") backspace();
+    else if (btn.dataset.action === "percent") percent();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key >= "0" && e.key <= "9") inputDigit(e.key);
+    else if (["+", "-", "*", "/"].includes(e.key)) setOperator(e.key);
+    else if (e.key === "Enter" || e.key === "=") { e.preventDefault(); equals(); }
+    else if (e.key === ".") inputDecimal();
+    else if (e.key === "Backspace") backspace();
+    else if (e.key === "Escape") clearAll();
+    else if (e.key === "%") percent();
+  });
+
+  update();
+})();
+</script>
+</body>
+</html>
