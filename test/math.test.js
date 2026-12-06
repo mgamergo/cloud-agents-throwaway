@@ -9,3 +9,15 @@ test("add", () => {
 test("multiply", () => {
   assert.equal(multiply(2, 3), 6);
 });
+
+test("multiply with negative numbers", () => {
+  assert.equal(multiply(-2, 3), -6);
+  assert.equal(multiply(2, -3), -6);
+  assert.equal(multiply(-2, -3), 6);
+});
+
+test("multiply with zero", () => {
+  assert.equal(multiply(0, 5), 0);
+  assert.equal(multiply(5, 0), 0);
+  assert.equal(multiply(0, 0), 0);
+});
